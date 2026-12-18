@@ -15,6 +15,7 @@ import torch
 import whisperx
 
 from src.config import settings
+from src.job_errors import failure_response
 from src.logging import get_logger
 from src.pipeline import PipelineConfig, format_result, run_pipeline
 
@@ -88,9 +89,7 @@ def handler(job):
         )
 
     except Exception as e:
-        logger.exception("Handler failed")
-        sentry_sdk.capture_exception(e)
-        return {"error": str(e)}
+        return failure_response(e, logger)
 
     finally:
         if tmp_path and os.path.exists(tmp_path):

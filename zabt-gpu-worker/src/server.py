@@ -9,12 +9,12 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from threading import Lock
 
-import sentry_sdk
 import torch
 import whisperx
 from fastapi import FastAPI
 
 from src.config import settings
+from src.job_errors import failure_response
 from src.logging import get_logger
 from src.models import TranscriptionJobInput
 from src.pipeline import PipelineConfig, format_result, run_pipeline
@@ -104,11 +104,12 @@ def _process_job(job_id: str, input_data: TranscriptionJobInput):
             _jobs[job_id]["output"] = result
 
     except Exception as e:
-        logger.exception("Job %s failed", job_id)
-        sentry_sdk.capture_exception(e)
+        failure = failure_response(e, logger)
         with _jobs_lock:
             _jobs[job_id]["status"] = "FAILED"
-            _jobs[job_id]["error"] = str(e)
+            _jobs[job_id]["error"] = failure.pop("error")
+            # Mirrors RunPod: remaining keys (e.g. error_code) become the output.
+            _jobs[job_id]["output"] = failure or None
 
     finally:
         if tmp_path and os.path.exists(tmp_path):
@@ -143,6 +144,8 @@ def get_status(job_id: str):
         response["output"] = job["output"]
     if job["status"] == "FAILED" and job["error"]:
         response["error"] = job["error"]
+        if job["output"]:
+            response["output"] = job["output"]
 
     return response
 
