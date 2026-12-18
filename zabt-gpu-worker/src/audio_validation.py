@@ -5,6 +5,7 @@
 import json
 import subprocess
 
+from src.job_errors import NoAudioStreamError
 from src.logging import get_logger
 
 logger = get_logger(__name__)
@@ -13,7 +14,8 @@ logger = get_logger(__name__)
 def validate_audio_stream(file_path: str) -> None:
     """Check that the file contains at least one audio stream using ffprobe.
 
-    Raises ValueError with a user-friendly message if no audio stream is found.
+    Raises NoAudioStreamError (a ValueError) with a user-friendly message if no
+    audio stream is found.
     """
     try:
         result = subprocess.run(
@@ -35,9 +37,6 @@ def validate_audio_stream(file_path: str) -> None:
         return
 
     if not streams:
-        raise ValueError(
-            "The uploaded file contains no audio stream. "
-            "Please upload a file with audio (e.g., .mp3, .wav, .m4a, or a video with sound)."
-        )
+        raise NoAudioStreamError()
 
     logger.info("Audio validation passed: %d audio stream(s) found", len(streams))
